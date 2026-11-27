@@ -10,16 +10,18 @@ const float MaxSteer = 0.35f;       // radians; TODO: find appropriate steer
 const float RayRange = 200f;
 
 // ---------- World ----------
-var track = Track.Oval(new Vector2(500, 350), 350, 220, halfWidth: 40);
+var track = Track.Oval(new Vector2(500, 350), 350, 220, halfWidth: 40); // Normal oval (indy 500)
+// var track = Track.Wavy(new Vector2(500, 350), 200, 0.5f, 2, halfWidth: 40); // Figure 8 track (but doesn't cross in the middle, that would break the sensors)
+// var track = Track.Wavy(new Vector2(500, 350), 200, 0.35f, 5, halfWidth: 20); // Star track  (like patrick star lowkey)
 
 Car car = NewCar();
 int lastIndex = 0;
 float progress = 0f;
 
-bool replay = false;
+bool autopilot = false;
 
 // Sensor directions in degrees, relative to the way the car faces.
-float[] rayAngles = { -60f, -30f, 0f, 30f, 60f };
+float[] rayAngles = { -60f, -30f, 0f, 30f, 60f};
 
 // ---------- Window and main loop ----------
 Raylib.InitWindow(ScreenW, ScreenH, "RacerAI");
@@ -39,7 +41,7 @@ while (!Raylib.WindowShouldClose())
     }
 
     if (Raylib.IsKeyPressed(KeyboardKey.R)) Reset();
-    if (Raylib.IsKeyPressed(KeyboardKey.X)) replay = !replay; // right now replay just pauses
+    if (Raylib.IsKeyPressed(KeyboardKey.X)) autopilot = !autopilot;
 
     // DRAW: paint back to front. Later draws cover earlier ones.
     Raylib.BeginDrawing();
@@ -68,15 +70,32 @@ void Reset()
 
 void Update()
 {
-    if (replay) {
-        if (car.Crashed) Reset();
-        float angle = car.Heading + /*TODO: CHANGE*/0f * MathF.PI / 180f;
-        float dist = track.CastRay(car.Position, angle, RayRange);
-    } 
-    else
-    {
-        if (car.Crashed) return;
+    
+    if (car.Crashed) return;
 
+    if (autopilot) {
+
+        // Driven by baseline "model"
+        float leftAngle = car.Heading + rayAngles[1] * MathF.PI / 180f;
+        float leftDist = track.CastRay(car.Position, leftAngle, RayRange);
+        
+        float rightAngle = car.Heading + rayAngles[3] * MathF.PI / 180f;
+        float rightDist = track.CastRay(car.Position, rightAngle, RayRange);
+        
+        float frontDist = track.CastRay(car.Position, car.Heading, RayRange);
+
+        float throttle = frontDist / RayRange;
+
+        float steer = float.Clamp(0.03f * (rightDist - leftDist), -MaxSteer, MaxSteer);
+
+        // For future debugging:
+        // Console.WriteLine("Left: " + leftDist + " and Right: " + rightDist + " so Steer: " + steer);
+
+        car.Step(throttle, steer, Dt);
+
+    } else {
+
+        // Hand-driven
         float throttle = 0f;
         float steer = 0f;
         if (Raylib.IsKeyDown(KeyboardKey.Up)) throttle += 1f;
@@ -86,10 +105,10 @@ void Update()
 
         car.Step(throttle, steer, Dt);
 
-        var (index, _) = track.Nearest(car.Position, lastIndex);
-        progress += track.AdvanceDistance(lastIndex, index);
-        lastIndex = index;
     }
+    var (index, _) = track.Nearest(car.Position, lastIndex);
+    progress += track.AdvanceDistance(lastIndex, index);
+    lastIndex = index;
 
     if (!track.IsOnTrack(car.Position, lastIndex)) car.Crashed = true;
 }
@@ -153,7 +172,7 @@ void DrawHud()
     Raylib.DrawText($"Speed: {car.Speed:F0} px/s", 20, 20, 20, Color.White);
     Raylib.DrawText($"Progress: {progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
     Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 48, 18, Color.Gray);
-    Raylib.DrawText("Press X to turn to replay mode", 20, ScreenH - 24, 18, Color.Gray);
+    Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 24, 18, Color.Gray);
     if (car.Crashed)
         Raylib.DrawText("Crashed. Press R to restart.", 20, 72, 20, Color.Red);
 }
