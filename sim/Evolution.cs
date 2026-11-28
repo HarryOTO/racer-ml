@@ -66,7 +66,8 @@ class Evolution
     {
         // for (int i = 0; i < (_population/10); i++) weights[i] = individuals[i].weights;
         // for (int i = (_population/10); i < _population; i++)
-        for (int i = 0; i < _population; i++)
+        weights[0] = individuals[0].weights; // The best is always reproduced
+        for (int i = 1; i < _population; i++)
         {
             int survivor = (int)(MathF.Pow(rand.NextSingle(), 2) * _population);
             // At max, mutate by 10%
@@ -125,6 +126,7 @@ class Evolution
         float fitness = car.Progress / 10;
         fitness -= time * 10;
         if (car.Crashed) fitness /= 2;
+        if (fitness < 0) fitness = fitness * 2 - 20;
         return fitness;
     }
 

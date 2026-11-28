@@ -66,10 +66,10 @@ while (!Raylib.WindowShouldClose())
 
     DrawTrack();
     if (replay) {
-        DrawCar(mlCar); 
+        DrawCar(mlCar, Color.SkyBlue); 
         DrawRays();
     }
-    DrawCar(playerCar);
+    DrawCar(playerCar, Color.Orange);
     DrawHud();
 
     Raylib.EndDrawing();
@@ -94,11 +94,12 @@ void ChangeTrack(Track newTrack)
         evolutionSim.changeTrack(newTrack);
     }
     Reset();
+    ToggleReplay(true);
 }
 
-void ToggleReplay()
+void ToggleReplay(bool on = false)
 {
-    replay = !replay;
+    replay = on ? on : !replay;
     if (replay && evolutionSim != null)
     {
         mlCar = NewCar();
@@ -190,13 +191,14 @@ void InitEvo()
 void RunEvo(int generations)
 {
     if (evolutionSim != null) {
-        if (replay) ToggleReplay();
+        if (replay) ToggleReplay(true);
         for (int i = 0; i < generations; i++)
         {
             evolutionSim.newGen();
             evolutionSim.evaluateGen();
         }
     }
+    Console.WriteLine("Evolution complete");
 }
 
 // ---------- Drawing ----------
@@ -239,14 +241,14 @@ void DrawRays()
     }
 }
 
-void DrawCar(Car car)
+void DrawCar(Car car, Color color)
 {
     // DrawRectanglePro rotates around "origin", measured from the rectangle's top-left.
     // Putting the origin at the rectangle's center makes the car spin about its middle.
     var body = new Rectangle(car.Position.X, car.Position.Y, 24f, 12f);
     var origin = new Vector2(12f, 6f);
     float degrees = car.Heading * 180f / MathF.PI;   // Raylib rotation is in degrees
-    Raylib.DrawRectanglePro(body, origin, degrees, car.Crashed ? Color.Red : Color.Orange);
+    Raylib.DrawRectanglePro(body, origin, degrees, car.Crashed ? Color.Red : color);
 
     // A white dot on the front shows which way the car faces.
     Vector2 nose = car.Position + new Vector2(MathF.Cos(car.Heading), MathF.Sin(car.Heading)) * 12f;
