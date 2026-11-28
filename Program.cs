@@ -16,11 +16,13 @@ Track EightTrack = Track.Wavy(new Vector2(500, 350), 150, 0.65f, 2, halfWidth: 3
 Track StarTrack = Track.Wavy(new Vector2(500, 350), 200, 0.35f, 5, halfWidth: 20); // Star track  (like patrick star lowkey)
 var track = OvalTrack;
 
-Car car = NewCar();
-int lastIndex = 0;
-float progress = 0f;
+Car playerCar = NewCar();
+Car mlCar = NewCar();
+NeuralNetwork net = new NeuralNetwork(6, 6, 2);
+Evolution evolutionSim;
 
 bool autopilot = false;
+bool replay = false;
 
 // Sensor directions in degrees, relative to the way the car faces.
 float[] rayAngles = { -60f, -30f, 0f, 30f, 60f};
@@ -30,6 +32,8 @@ Raylib.InitWindow(ScreenW, ScreenH, "RacerAI");
 Raylib.SetTargetFPS(60);
 
 float accumulator = 0f;
+
+InitEvo();
 
 while (!Raylib.WindowShouldClose())
 {
@@ -44,6 +48,11 @@ while (!Raylib.WindowShouldClose())
 
     if (Raylib.IsKeyPressed(KeyboardKey.R)) Reset();
     if (Raylib.IsKeyPressed(KeyboardKey.X)) autopilot = !autopilot;
+    if (Raylib.IsKeyPressed(KeyboardKey.B)) RunEvo(1);
+    if (Raylib.IsKeyPressed(KeyboardKey.N)) RunEvo(10);
+    if (Raylib.IsKeyPressed(KeyboardKey.M)) RunEvo(100);
+    if (Raylib.IsKeyPressed(KeyboardKey.K)) ToggleReplay();
+    if (Raylib.IsKeyPressed(KeyboardKey.L)) evolutionSim.saveFittest();
 
     // Change track layout (w/ reset)
     if (Raylib.IsKeyPressed(KeyboardKey.One)) ChangeTrack(OvalTrack);
@@ -56,8 +65,11 @@ while (!Raylib.WindowShouldClose())
     Raylib.ClearBackground(new Color(20, 22, 26, 255));
 
     DrawTrack();
-    DrawRays();
-    DrawCar();
+    if (replay) {
+        DrawCar(mlCar); 
+        DrawRays();
+    }
+    DrawCar(playerCar);
     DrawHud();
 
     Raylib.EndDrawing();
@@ -71,9 +83,7 @@ Car NewCar() => new Car(track.StartPosition, track.StartHeading);
 
 void Reset()
 {
-    car = NewCar();
-    lastIndex = 0;
-    progress = 0f;
+    playerCar = NewCar();
 }
 
 void ChangeTrack(Track newTrack) 
@@ -82,21 +92,60 @@ void ChangeTrack(Track newTrack)
     Reset();
 }
 
+void ToggleReplay()
+{
+    replay = !replay;
+    if (replay && evolutionSim != null)
+    {
+        mlCar = NewCar();
+        net.SetWeights(evolutionSim.getIndividualByFittest(1).weights);
+    }
+    
+}
+
 void Update()
 {
     
-    if (car.Crashed) return;
+    if (replay && !mlCar.Crashed && (mlCar.Progress / track.TotalLength) < 1.0f)
+    {
+        float[] inputs = new float[6];
+        inputs[0] = mlCar.Speed / Car.MaxSpeed;
+        for (int i = 0; i < rayAngles.Length; i++)
+        {
+            float dist = track.CastRay(mlCar.Position, mlCar.Heading + rayAngles[i] * MathF.PI / 180f, RayRange);
+            inputs[i + 1] = dist / RayRange;
+        }
+
+        float[] outputs = net.Forward(inputs);
+
+        mlCar.Step(outputs[0], outputs[1], Dt);
+
+        var (mlIndex, _) = track.Nearest(mlCar.Position, mlCar.LastIndex);
+        mlCar.Progress += track.AdvanceDistance(mlCar.LastIndex, mlIndex);
+        mlCar.LastIndex = mlIndex;
+
+        if (!track.IsOnTrack(mlCar.Position, mlCar.LastIndex)) mlCar.Crashed = true;
+        
+    }
+
+    var (index, _) = track.Nearest(mlCar.Position, mlCar.LastIndex);
+    mlCar.Progress += track.AdvanceDistance(mlCar.LastIndex, index);
+    mlCar.LastIndex = index;
+
+    if (!track.IsOnTrack(mlCar.Position, mlCar.LastIndex)) mlCar.Crashed = true;
+
+    if (playerCar.Crashed) return;
 
     if (autopilot) {
 
         // Driven by baseline "model"
-        float leftAngle = car.Heading + rayAngles[1] * MathF.PI / 180f;
-        float leftDist = track.CastRay(car.Position, leftAngle, RayRange);
+        float leftAngle = playerCar.Heading + rayAngles[1] * MathF.PI / 180f;
+        float leftDist = track.CastRay(playerCar.Position, leftAngle, RayRange);
         
-        float rightAngle = car.Heading + rayAngles[3] * MathF.PI / 180f;
-        float rightDist = track.CastRay(car.Position, rightAngle, RayRange);
+        float rightAngle = playerCar.Heading + rayAngles[3] * MathF.PI / 180f;
+        float rightDist = track.CastRay(playerCar.Position, rightAngle, RayRange);
         
-        float frontDist = track.CastRay(car.Position, car.Heading, RayRange);
+        float frontDist = track.CastRay(playerCar.Position, playerCar.Heading, RayRange);
 
         // double for faster speed, tested and no crashes so far
         float throttle = float.Clamp(2*frontDist / RayRange, -1, 1);
@@ -106,7 +155,7 @@ void Update()
         // For future debugging:
         // Console.WriteLine("Left: " + leftDist + " and Right: " + rightDist + " so Steer: " + steer);
 
-        car.Step(throttle, steer, Dt);
+        playerCar.Step(throttle, steer, Dt);
 
     } else {
 
@@ -118,14 +167,31 @@ void Update()
         if (Raylib.IsKeyDown(KeyboardKey.Left)) steer -= MaxSteer;
         if (Raylib.IsKeyDown(KeyboardKey.Right)) steer += MaxSteer;
 
-        car.Step(throttle, steer, Dt);
+        playerCar.Step(throttle, steer, Dt);
 
     }
-    var (index, _) = track.Nearest(car.Position, lastIndex);
-    progress += track.AdvanceDistance(lastIndex, index);
-    lastIndex = index;
+    (index, _) = track.Nearest(playerCar.Position, playerCar.LastIndex);
+    playerCar.Progress += track.AdvanceDistance(playerCar.LastIndex, index);
+    playerCar.LastIndex = index;
 
-    if (!track.IsOnTrack(car.Position, lastIndex)) car.Crashed = true;
+    if (!track.IsOnTrack(playerCar.Position, playerCar.LastIndex)) playerCar.Crashed = true;
+}
+
+void InitEvo()
+{
+    evolutionSim = new Evolution(track, Dt);
+    evolutionSim.evaluateGen();
+}
+
+void RunEvo(int generations)
+{
+    if (evolutionSim == null) InitEvo();
+    if (replay) ToggleReplay();
+    for (int i = 0; i < generations; i++)
+    {
+        evolutionSim.newGen();
+        evolutionSim.evaluateGen();
+    }
 }
 
 // ---------- Drawing ----------
@@ -160,15 +226,15 @@ void DrawRays()
 {
     foreach (float deg in rayAngles)
     {
-        float angle = car.Heading + deg * MathF.PI / 180f;
-        float dist = track.CastRay(car.Position, angle, RayRange);
-        Vector2 end = car.Position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * dist;
-        Raylib.DrawLineV(car.Position, end, Color.Green);
+        float angle = mlCar.Heading + deg * MathF.PI / 180f;
+        float dist = track.CastRay(mlCar.Position, angle, RayRange);
+        Vector2 end = mlCar.Position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * dist;
+        Raylib.DrawLineV(mlCar.Position, end, Color.Green);
         Raylib.DrawCircleV(end, 3f, Color.Green);
     }
 }
 
-void DrawCar()
+void DrawCar(Car car)
 {
     // DrawRectanglePro rotates around "origin", measured from the rectangle's top-left.
     // Putting the origin at the rectangle's center makes the car spin about its middle.
@@ -184,11 +250,14 @@ void DrawCar()
 
 void DrawHud()
 {
-    Raylib.DrawText($"Speed: {car.Speed:F0} px/s", 20, 20, 20, Color.White);
-    Raylib.DrawText($"Progress: {progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
+    Raylib.DrawText($"Speed: {playerCar.Speed:F0} px/s", 20, 20, 20, Color.White);
+    Raylib.DrawText($"playerCar.Progress: {playerCar.Progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
     Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 72, 18, Color.Gray);
     Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 48, 18, Color.Gray);
     Raylib.DrawText("Press 1-4 to change track", 20, ScreenH - 24, 18, Color.Gray);
-    if (car.Crashed)
+    Raylib.DrawText("Current gen: " + evolutionSim.generationCount, ScreenW - 200, ScreenH - 72, 18, Color.Gray);
+    Raylib.DrawText("Best individual: " + evolutionSim.getIndividualByFittest(1).individualID, ScreenW - 200, ScreenH - 48, 18, Color.Gray);
+    Raylib.DrawText("Current fitness: " + evolutionSim.getIndividualByFittest(1).fitness, ScreenW - 200, ScreenH - 24, 18, Color.Gray);
+    if (playerCar.Crashed)
         Raylib.DrawText("Crashed. Press R to restart.", 20, 72, 20, Color.Red);
 }

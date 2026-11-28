@@ -15,6 +15,9 @@ public class Car
     public float Speed { get; private set; }
     public bool Crashed { get; set; }
 
+    public int LastIndex { get; set; }
+    public float Progress { get; set; }
+
     public Car(Vector2 start, float heading)
     {
         Position = start;

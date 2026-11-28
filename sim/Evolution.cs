@@ -26,7 +26,7 @@ class Evolution
 
     private float dt;
     private Track track;
-    private int generationCount;
+    public int generationCount;
     private int individualCount;
 
     public Evolution(Track track, float dt)
@@ -58,16 +58,19 @@ class Evolution
         {
             individuals[i] = new Individual(weights[i], fitnesses[i], generationCount, individualCount++);
         }
+        Console.WriteLine("Generation " + generationCount + " evaluated");
+        generationCount++;
     }
 
     public void newGen()
     {
-        for (int i = 0; i < (_population/10); i++) weights[i] = individuals[i].weights;
-        for (int i = (_population/10); i < _population; i++)
+        // for (int i = 0; i < (_population/10); i++) weights[i] = individuals[i].weights;
+        // for (int i = (_population/10); i < _population; i++)
+        for (int i = 0; i < _population; i++)
         {
             int survivor = (int)(MathF.Pow(rand.NextSingle(), 2) * _population);
             // At max, mutate by 10%
-            weights[i] = GenerateMutatedWeights(individuals[survivor].weights, i/(10*_population));
+            weights[i] = GenerateMutatedWeights(individuals[survivor].weights, 0.1f);
         }
     }
 
@@ -91,10 +94,8 @@ class Evolution
     private float Evaluate(NeuralNetwork controller)
     {
         Car car = new Car(track.StartPosition, track.StartHeading);
-        float progress = 0.0f;
-        int lastIndex = 0;
         float time = 0.0f;
-        while (!car.Crashed && (progress / track.TotalLength) < 1.0f && time < 60.0f)
+        while (!car.Crashed && (car.Progress / track.TotalLength) < 1.0f && time < 60.0f)
         {
             float[] inputs = new float[_numInputs];
             inputs[0] = car.Speed / Car.MaxSpeed;
@@ -109,16 +110,16 @@ class Evolution
             car.Step(outputs[0], outputs[1], dt);
             time += dt;
 
-            var (index, _) = track.Nearest(car.Position, lastIndex);
-            progress += track.AdvanceDistance(lastIndex, index);
-            lastIndex = index;
+            var (index, _) = track.Nearest(car.Position, car.LastIndex);
+            car.Progress += track.AdvanceDistance(car.LastIndex, index);
+            car.LastIndex = index;
 
-            if (!track.IsOnTrack(car.Position, lastIndex)) car.Crashed = true;
+            if (!track.IsOnTrack(car.Position, car.LastIndex)) car.Crashed = true;
         }
         // Evaluation
-        float fitness = progress;
-        fitness -= time;
-        if (car.Crashed) fitness -= 20;
+        float fitness = car.Progress / 10;
+        fitness -= time * 10;
+        if (car.Crashed) fitness /= 2;
         return fitness;
     }
 
@@ -141,18 +142,21 @@ class Evolution
         for (int i = 0; i < numWeights; i++)
         {
             // mutates by up to mutatePercent
-            mutated[i] = float.Clamp(weights[i] + weights[i] * (rand.NextSingle() * 2 - 1) * mutatePercent, -1, 1);
+            mutated[i] = float.Clamp(weights[i] + (rand.NextSingle() * 2 - 1) * mutatePercent, -1, 1);
         }
         return mutated;
     }
 
     public static void SaveIndividual(Individual ind)
     {
-        string str = "ID: " + ind.individualID.ToString() + "\n";
-        str += "Gen: " + ind.generationID.ToString() + "\n";
-        str += "Fitness: " + ind.fitness.ToString() + "\n";
-        str += "Weights:\n";
+        var csv = new StringBuilder();
+        csv.AppendLine("ID: " + ind.individualID.ToString());
+        csv.Append(" | Gen: " + ind.generationID.ToString());
+        csv.Append(" | Fitness: " + ind.fitness.ToString());
+        csv.Append(" | Weights:");
         for (int i = 0; i < ind.weights.Length; i++) 
-            str += i + ": " + ind.weights[i] + "\n";
+            csv.AppendLine(i + ": " + ind.weights[i]);
+
+        File.AppendAllText(AppDomain.CurrentDomain.BaseDirectory+"\\log.txt", csv.ToString());
     }
 }
