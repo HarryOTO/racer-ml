@@ -89,6 +89,10 @@ void Reset()
 void ChangeTrack(Track newTrack) 
 {
     track = newTrack;
+    if (evolutionSim != null)
+    {
+        evolutionSim.changeTrack(newTrack);
+    }
     Reset();
 }
 
@@ -106,7 +110,7 @@ void ToggleReplay()
 void Update()
 {
     
-    if (replay && !mlCar.Crashed && (mlCar.Progress / track.TotalLength) < 1.0f)
+    if (replay && !mlCar.Crashed)
     {
         float[] inputs = new float[6];
         inputs[0] = mlCar.Speed / Car.MaxSpeed;
@@ -185,12 +189,13 @@ void InitEvo()
 
 void RunEvo(int generations)
 {
-    if (evolutionSim == null) InitEvo();
-    if (replay) ToggleReplay();
-    for (int i = 0; i < generations; i++)
-    {
-        evolutionSim.newGen();
-        evolutionSim.evaluateGen();
+    if (evolutionSim != null) {
+        if (replay) ToggleReplay();
+        for (int i = 0; i < generations; i++)
+        {
+            evolutionSim.newGen();
+            evolutionSim.evaluateGen();
+        }
     }
 }
 

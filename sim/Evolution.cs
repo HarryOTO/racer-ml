@@ -78,6 +78,11 @@ class Evolution
         SaveIndividual(getIndividualByFittest(1));
     }
 
+    public void changeTrack(Track newTrack)
+    {
+        track = newTrack;
+    }
+
     /// <summary>
     /// Gets the individual at the requested fitness ranking. Used for propagation of survivors.
     /// </summary>
