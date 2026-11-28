@@ -7,7 +7,8 @@ public class Car
 {
     private const float Length = 20f;   // distance between axles; smaller = tighter turning
     private const float Accel = 300f;   // pixels/s^2 at full throttle
-    private const float Drag = 1.0f;    // top speed is roughly Accel / Drag = 200 px/s
+    private const float Drag = 1.0f;    // top speed is roughly Accel / Drag = 300 px/s
+    public const float MaxSpeed = Accel / Drag;
 
     public Vector2 Position { get; private set; }
     public float Heading { get; private set; }   // radians; 0 points right, increases clockwise on screen

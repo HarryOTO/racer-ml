@@ -11,6 +11,7 @@ const float RayRange = 200f;
 
 // ---------- World ----------
 Track OvalTrack = Track.Oval(new Vector2(500, 350), 350, 220, halfWidth: 40); // Normal oval (indy 500)
+Track ReverseOvalTrack = Track.Oval(new Vector2(500, 350), 350, -220, halfWidth: 40); // Reversed oval, left turns instead of right???
 Track EightTrack = Track.Wavy(new Vector2(500, 350), 150, 0.65f, 2, halfWidth: 30); // Figure 8 track (but doesn't cross in the middle, that would break the sensors)
 Track StarTrack = Track.Wavy(new Vector2(500, 350), 200, 0.35f, 5, halfWidth: 20); // Star track  (like patrick star lowkey)
 var track = OvalTrack;
@@ -46,8 +47,9 @@ while (!Raylib.WindowShouldClose())
 
     // Change track layout (w/ reset)
     if (Raylib.IsKeyPressed(KeyboardKey.One)) ChangeTrack(OvalTrack);
-    if (Raylib.IsKeyPressed(KeyboardKey.Two)) ChangeTrack(EightTrack);
-    if (Raylib.IsKeyPressed(KeyboardKey.Three)) ChangeTrack(StarTrack);
+    if (Raylib.IsKeyPressed(KeyboardKey.Two)) ChangeTrack(ReverseOvalTrack);
+    if (Raylib.IsKeyPressed(KeyboardKey.Three)) ChangeTrack(EightTrack);
+    if (Raylib.IsKeyPressed(KeyboardKey.Four)) ChangeTrack(StarTrack);
 
     // DRAW: paint back to front. Later draws cover earlier ones.
     Raylib.BeginDrawing();
@@ -186,7 +188,7 @@ void DrawHud()
     Raylib.DrawText($"Progress: {progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
     Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 72, 18, Color.Gray);
     Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 48, 18, Color.Gray);
-    Raylib.DrawText("Press 1-3 to change track", 20, ScreenH - 24, 18, Color.Gray);
+    Raylib.DrawText("Press 1-4 to change track", 20, ScreenH - 24, 18, Color.Gray);
     if (car.Crashed)
         Raylib.DrawText("Crashed. Press R to restart.", 20, 72, 20, Color.Red);
 }
