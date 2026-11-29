@@ -1,6 +1,7 @@
 ﻿using System.Numerics;
 using Raylib_cs;
 using RacerML.Sim;
+using System.Reflection.Metadata;
 
 // ---------- Settings ----------
 const int ScreenW = 1000;
@@ -18,9 +19,12 @@ var track = OvalTrack;
 
 Car playerCar = NewCar();
 Car mlCar = NewCar();
-NeuralNetwork net = new NeuralNetwork(6, 6, 2);
-Evolution evolutionSim;
 
+NeuralNetwork net = new NeuralNetwork(6, 6, 2);
+Evolution evolutionSim = new Evolution(track, Dt);
+Car[] simCars = new Car[evolutionSim.getPopulation()];
+
+bool simulation = false;
 bool autopilot = false;
 bool replay = false;
 
@@ -42,7 +46,8 @@ while (!Raylib.WindowShouldClose())
     accumulator = MathF.Min(accumulator + Raylib.GetFrameTime(), 0.25f);
     while (accumulator >= Dt)
     {
-        Update();
+        if (simulation) UpdateSimulation();
+        else Update();
         accumulator -= Dt;
     }
 
@@ -53,6 +58,7 @@ while (!Raylib.WindowShouldClose())
     if (Raylib.IsKeyPressed(KeyboardKey.M)) RunEvo(100);
     if (Raylib.IsKeyPressed(KeyboardKey.K)) ToggleReplay();
     if (Raylib.IsKeyPressed(KeyboardKey.L)) evolutionSim.saveFittest();
+    if (Raylib.IsKeyPressed(KeyboardKey.P)) ToggleSimulation();
 
     // Change track layout (w/ reset)
     if (Raylib.IsKeyPressed(KeyboardKey.One)) ChangeTrack(OvalTrack);
@@ -65,11 +71,16 @@ while (!Raylib.WindowShouldClose())
     Raylib.ClearBackground(new Color(20, 22, 26, 255));
 
     DrawTrack();
-    if (replay) {
+    if (simulation)
+    {
+        DrawSimulation();
+    }
+    else if (replay) {
         DrawCar(mlCar, Color.SkyBlue); 
         DrawRays();
+        DrawCar(playerCar, Color.Orange);
     }
-    DrawCar(playerCar, Color.Orange);
+    else DrawCar(playerCar, Color.Orange);
     DrawHud();
 
     Raylib.EndDrawing();
@@ -92,9 +103,11 @@ void ChangeTrack(Track newTrack)
     if (evolutionSim != null)
     {
         evolutionSim.changeTrack(newTrack);
+        evolutionSim.evaluateGen(true);
     }
     Reset();
-    ToggleReplay(true);
+    if (replay) ToggleReplay(true);
+    if (simulation) ToggleSimulation(true);
 }
 
 void ToggleReplay(bool on = false)
@@ -182,6 +195,45 @@ void Update()
     if (!track.IsOnTrack(playerCar.Position, playerCar.LastIndex)) playerCar.Crashed = true;
 }
 
+void ToggleSimulation(bool on = false)
+{
+    simulation = on ? on : !simulation;
+    if (simulation)
+    {
+        for (int i = 0; i < simCars.Length; i++)
+        {
+            simCars[i] = NewCar();
+        }
+    }
+}
+
+void UpdateSimulation()
+{
+    float[] inputs = new float[6];
+    for (int i = 0; i < simCars.Length; i++)
+    {
+        // skip crashed cars
+        if (simCars[i].Crashed) continue;
+        inputs[0] = simCars[i].Speed / Car.MaxSpeed;
+        for (int j = 0; j < rayAngles.Length; j++)
+        {
+            float dist = track.CastRay(simCars[i].Position, simCars[i].Heading + rayAngles[j] * MathF.PI / 180f, RayRange);
+            inputs[j + 1] = dist / RayRange;
+        }
+
+        net.SetWeights(evolutionSim.getIndividualByFittest(i+1).weights);
+        float[] outputs = net.Forward(inputs);
+
+        simCars[i].Step(outputs[0], outputs[1], Dt);
+
+        var (mlIndex, _) = track.Nearest(simCars[i].Position, simCars[i].LastIndex);
+        simCars[i].Progress += track.AdvanceDistance(simCars[i].LastIndex, mlIndex);
+        simCars[i].LastIndex = mlIndex;
+
+        if (!track.IsOnTrack(simCars[i].Position, simCars[i].LastIndex)) simCars[i].Crashed = true;
+    }
+}
+
 void InitEvo()
 {
     evolutionSim = new Evolution(track, Dt);
@@ -197,6 +249,7 @@ void RunEvo(int generations)
             evolutionSim.evaluateGen();
         }
         if (replay) ToggleReplay(true);
+        if (simulation) ToggleSimulation(true);
     }
     Console.WriteLine("Evolution complete");
 }
@@ -229,15 +282,16 @@ void DrawRoad(float radius, Color color)
     }
 }
 
-void DrawRays()
+void DrawRays(bool opaque = true)
 {
+    Color rayColor = opaque ? Color.Green : new Color(0, 228, 48, 100);
     foreach (float deg in rayAngles)
     {
         float angle = mlCar.Heading + deg * MathF.PI / 180f;
         float dist = track.CastRay(mlCar.Position, angle, RayRange);
         Vector2 end = mlCar.Position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * dist;
-        Raylib.DrawLineV(mlCar.Position, end, Color.Green);
-        Raylib.DrawCircleV(end, 3f, Color.Green);
+        Raylib.DrawLineV(mlCar.Position, end, rayColor);
+        Raylib.DrawCircleV(end, 3f, rayColor);
     }
 }
 
@@ -255,16 +309,25 @@ void DrawCar(Car car, Color color)
     Raylib.DrawCircleV(nose, 3f, Color.White);
 }
 
+void DrawSimulation()
+{
+    for (int i = simCars.Length - 1; i >= 0; i--)
+    {
+        if (!simCars[i].Crashed)
+            DrawCar(simCars[i], new Color(255 * i / simCars.Length, 121, 255 / (i + 1), 255 - (150 * i / simCars.Length)));
+    }
+}
+
 void DrawHud()
 {
-    Raylib.DrawText($"Speed: {playerCar.Speed:F0} px/s", 20, 20, 20, Color.White);
-    Raylib.DrawText($"Progress: {playerCar.Progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
-    Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 72, 18, Color.Gray);
-    Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 48, 18, Color.Gray);
+    if (!simulation) Raylib.DrawText($"Speed: {playerCar.Speed:F0} px/s", 20, 20, 20, Color.White);
+    if (!simulation) Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 72, 18, Color.Gray);
+    if (!simulation) Raylib.DrawText($"Progress: {playerCar.Progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
+    if (!simulation) Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 48, 18, Color.Gray);
     Raylib.DrawText("Press 1-4 to change track", 20, ScreenH - 24, 18, Color.Gray);
     Raylib.DrawText("Current gen: " + evolutionSim.generationCount, ScreenW - 200, ScreenH - 72, 18, Color.Gray);
     Raylib.DrawText("Best individual: " + evolutionSim.getIndividualByFittest(1).individualID, ScreenW - 200, ScreenH - 48, 18, Color.Gray);
     Raylib.DrawText("Current fitness: " + evolutionSim.getIndividualByFittest(1).fitness, ScreenW - 200, ScreenH - 24, 18, Color.Gray);
-    if (playerCar.Crashed)
+    if (!simulation && playerCar.Crashed)
         Raylib.DrawText("Crashed. Press R to restart.", 20, 72, 20, Color.Red);
 }

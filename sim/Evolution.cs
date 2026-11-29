@@ -38,11 +38,17 @@ class Evolution
         for (int i = 0; i < _population; i++) weights[i] = GenerateRandomWeights();
     }
 
+    public int getPopulation()
+    {
+        return _population;
+    }
+
     /// <summary>
     /// Evaluates entire population and sorts by fitness
     /// </summary>
-    public void evaluateGen()
+    public void evaluateGen(bool reset = false)
     {
+        if (reset) individualCount -= _population;
         // runs entire population and assigns fitnesses
         for (int i = 0; i < _population; i++)
         {
@@ -58,12 +64,13 @@ class Evolution
         {
             individuals[i] = new Individual(weights[i], fitnesses[i], generationCount, individualCount++);
         }
+        
         Console.WriteLine("Generation " + generationCount + " evaluated");
-        generationCount++;
     }
 
     public void newGen()
     {
+        generationCount++;
         // for (int i = 0; i < (_population/10); i++) weights[i] = individuals[i].weights;
         // for (int i = (_population/10); i < _population; i++)
         weights[0] = individuals[0].weights; // The best is always reproduced
