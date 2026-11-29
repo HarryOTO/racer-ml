@@ -46,8 +46,7 @@ while (!Raylib.WindowShouldClose())
     accumulator = MathF.Min(accumulator + Raylib.GetFrameTime(), 0.25f);
     while (accumulator >= Dt)
     {
-        if (simulation) UpdateSimulation();
-        else Update();
+        Update();
         accumulator -= Dt;
     }
 
@@ -78,9 +77,8 @@ while (!Raylib.WindowShouldClose())
     else if (replay) {
         DrawCar(mlCar, Color.SkyBlue); 
         DrawRays();
-        DrawCar(playerCar, Color.Orange);
     }
-    else DrawCar(playerCar, Color.Orange);
+    DrawCar(playerCar, Color.DarkPurple);
     DrawHud();
 
     Raylib.EndDrawing();
@@ -124,7 +122,7 @@ void ToggleReplay(bool on = false)
 void Update()
 {
     
-    if (replay && !mlCar.Crashed)
+    if (!simulation && replay && !mlCar.Crashed)
     {
         float[] inputs = new float[6];
         inputs[0] = mlCar.Speed / Car.MaxSpeed;
@@ -143,14 +141,9 @@ void Update()
         mlCar.LastIndex = mlIndex;
 
         if (!track.IsOnTrack(mlCar.Position, mlCar.LastIndex)) mlCar.Crashed = true;
-        
     }
 
-    var (index, _) = track.Nearest(mlCar.Position, mlCar.LastIndex);
-    mlCar.Progress += track.AdvanceDistance(mlCar.LastIndex, index);
-    mlCar.LastIndex = index;
-
-    if (!track.IsOnTrack(mlCar.Position, mlCar.LastIndex)) mlCar.Crashed = true;
+    if (simulation) UpdateSimulation();
 
     if (playerCar.Crashed) return;
 
@@ -188,7 +181,7 @@ void Update()
         playerCar.Step(throttle, steer, Dt);
 
     }
-    (index, _) = track.Nearest(playerCar.Position, playerCar.LastIndex);
+    (var index, _) = track.Nearest(playerCar.Position, playerCar.LastIndex);
     playerCar.Progress += track.AdvanceDistance(playerCar.LastIndex, index);
     playerCar.LastIndex = index;
 
@@ -321,9 +314,9 @@ void DrawSimulation()
 void DrawHud()
 {
     if (!simulation) Raylib.DrawText($"Speed: {playerCar.Speed:F0} px/s", 20, 20, 20, Color.White);
-    if (!simulation) Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 72, 18, Color.Gray);
     if (!simulation) Raylib.DrawText($"Progress: {playerCar.Progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
-    if (!simulation) Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 48, 18, Color.Gray);
+    Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 72, 18, Color.Gray);
+    Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 48, 18, Color.Gray);
     Raylib.DrawText("Press 1-4 to change track", 20, ScreenH - 24, 18, Color.Gray);
     Raylib.DrawText("Current gen: " + evolutionSim.generationCount, ScreenW - 200, ScreenH - 72, 18, Color.Gray);
     Raylib.DrawText("Best individual: " + evolutionSim.getIndividualByFittest(1).individualID, ScreenW - 200, ScreenH - 48, 18, Color.Gray);
