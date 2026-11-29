@@ -191,12 +191,12 @@ void InitEvo()
 void RunEvo(int generations)
 {
     if (evolutionSim != null) {
-        if (replay) ToggleReplay(true);
         for (int i = 0; i < generations; i++)
         {
             evolutionSim.newGen();
             evolutionSim.evaluateGen();
         }
+        if (replay) ToggleReplay(true);
     }
     Console.WriteLine("Evolution complete");
 }
@@ -258,7 +258,7 @@ void DrawCar(Car car, Color color)
 void DrawHud()
 {
     Raylib.DrawText($"Speed: {playerCar.Speed:F0} px/s", 20, 20, 20, Color.White);
-    Raylib.DrawText($"playerCar.Progress: {playerCar.Progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
+    Raylib.DrawText($"Progress: {playerCar.Progress / track.TotalLength * 100f:F0}% of a lap", 20, 46, 20, Color.White);
     Raylib.DrawText("Arrow keys drive, R resets", 20, ScreenH - 72, 18, Color.Gray);
     Raylib.DrawText("Press X to toggle autopilot", 20, ScreenH - 48, 18, Color.Gray);
     Raylib.DrawText("Press 1-4 to change track", 20, ScreenH - 24, 18, Color.Gray);
