@@ -16,14 +16,13 @@ Track ReverseOvalTrack = Track.Oval(new Vector2(500, 350), 350, -220, halfWidth:
 Track EightTrack = Track.Wavy(new Vector2(500, 350), 150, 0.65f, 2, halfWidth: 30); // Figure 8 track (but doesn't cross in the middle, that would break the sensors)
 Track StarTrack = Track.Wavy(new Vector2(500, 350), 200, 0.35f, 5, halfWidth: 20); // Star track  (like patrick star lowkey)
 Track WobbleTrack = Track.Wavy(new Vector2(500, 350), 300, 0.15f, 18, halfWidth: 25); // Wobble track  (like patrick star lowkey)
-Track GrandPrixTrack = new Track(Circuits.GrandPrix, 30);
+Track GrandPrixTrack = new Track(Circuits.GrandPrix.Reverse(), 30);
 
 var track = OvalTrack;
 
 Car playerCar = NewCar();
-Car mlCar = NewCar();
 
-NeuralNetwork net = new NeuralNetwork(6, 6, 2);
+NeuralNetwork net = new NeuralNetwork(7, 7, 2);
 Evolution evolutionSim = new Evolution(track, Dt);
 Car[] simCars = new Car[evolutionSim.getPopulation()];
 
@@ -40,7 +39,7 @@ float displayFitness = 0f;
 float displayTime = 0f;
 
 // ---------- Window and main loop ----------
-Raylib.InitWindow(ScreenW, ScreenH, "RacerAI");
+Raylib.InitWindow(ScreenW, ScreenH, "RacerML");
 Raylib.SetTargetFPS(60);
 
 float accumulator = 0f;
@@ -85,7 +84,7 @@ while (!Raylib.WindowShouldClose())
         DrawSimulation();
     }
     else if (replay) {
-        DrawCar(mlCar, Color.SkyBlue); 
+        DrawCar(simCars[0], Color.SkyBlue); 
         DrawRays();
     }
     DrawCar(playerCar, Color.DarkPurple);
@@ -124,7 +123,8 @@ void ToggleReplay(bool on = false)
     replay = on ? on : !replay;
     if (replay && evolutionSim != null)
     {
-        mlCar = NewCar();
+        simCars[0] = NewCar();
+        simCars[0] = NewCar();
         net.SetWeights(evolutionSim.getIndividualByFittest(1).weights);
     }
     
@@ -134,28 +134,8 @@ void Update()
 {
     time += Dt;
 
-    if (!simulation && replay && !mlCar.Crashed)
-    {
-        float[] inputs = new float[6];
-        inputs[0] = mlCar.Speed / Car.MaxSpeed;
-        for (int i = 0; i < rayAngles.Length; i++)
-        {
-            float dist = track.CastRay(mlCar.Position, mlCar.Heading + rayAngles[i] * MathF.PI / 180f, RayRange);
-            inputs[i + 1] = dist / RayRange;
-        }
-
-        float[] outputs = net.Forward(inputs);
-
-        mlCar.Step(outputs[0], outputs[1], Dt);
-
-        var (mlIndex, _) = track.Nearest(mlCar.Position, mlCar.LastIndex);
-        mlCar.Progress += track.AdvanceDistance(mlCar.LastIndex, mlIndex);
-        mlCar.LastIndex = mlIndex;
-
-        if (!track.IsOnTrack(mlCar.Position, mlCar.LastIndex)) mlCar.Crashed = true;
-    }
-
     if (simulation) UpdateSimulation();
+    else if (replay) UpdateSimulation(true);
 
     if (playerCar.Crashed) return;
 
@@ -185,8 +165,8 @@ void Update()
         // Hand-driven
         float throttle = 0f;
         float steer = 0f;
-        if (Raylib.IsKeyDown(KeyboardKey.Up)) throttle += 1f;
-        if (Raylib.IsKeyDown(KeyboardKey.Down)) throttle -= 1f;
+        if (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.Space)) throttle -= 1f;
+        else if (Raylib.IsKeyDown(KeyboardKey.Up)) throttle += 1f;
         if (Raylib.IsKeyDown(KeyboardKey.Left)) steer -= MaxSteer;
         if (Raylib.IsKeyDown(KeyboardKey.Right)) steer += MaxSteer;
 
@@ -225,18 +205,20 @@ void ToggleSimulation(bool on = false)
     }
 }
 
-void UpdateSimulation()
+void UpdateSimulation(bool onlyFirst = false)
 {
-    float[] inputs = new float[6];
+    float[] inputs = new float[7];
     for (int i = 0; i < simCars.Length; i++)
     {
+        if (onlyFirst && i != 0) continue;
         // skip crashed cars
         if (simCars[i].Crashed) continue;
         inputs[0] = simCars[i].Speed / Car.MaxSpeed;
+        inputs[1] = simCars[i].Progress / track.TotalLength % Evolution.LapsToTrain;
         for (int j = 0; j < rayAngles.Length; j++)
         {
             float dist = track.CastRay(simCars[i].Position, simCars[i].Heading + rayAngles[j] * MathF.PI / 180f, RayRange);
-            inputs[j + 1] = dist / RayRange;
+            inputs[j + 2] = dist / RayRange;
         }
 
         net.SetWeights(evolutionSim.getIndividualByFittest(i+1).weights);
@@ -305,10 +287,10 @@ void DrawRays(bool opaque = true)
     Color rayColor = opaque ? Color.Green : new Color(0, 228, 48, 100);
     foreach (float deg in rayAngles)
     {
-        float angle = mlCar.Heading + deg * MathF.PI / 180f;
-        float dist = track.CastRay(mlCar.Position, angle, RayRange);
-        Vector2 end = mlCar.Position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * dist;
-        Raylib.DrawLineV(mlCar.Position, end, rayColor);
+        float angle = simCars[0].Heading + deg * MathF.PI / 180f;
+        float dist = track.CastRay(simCars[0].Position, angle, RayRange);
+        Vector2 end = simCars[0].Position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * dist;
+        Raylib.DrawLineV(simCars[0].Position, end, rayColor);
         Raylib.DrawCircleV(end, 3f, rayColor);
     }
 }

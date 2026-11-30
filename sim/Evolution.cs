@@ -5,14 +5,16 @@ namespace RacerML.Sim;
 public record Individual (float[] weights, float fitness, int generationID, int individualID);
 class Evolution
 {
-    private const int _numInputs = 6;
-    private const int _numHidden = 6;
+    private const int _numInputs = 7;
+    private const int _numHidden = 7;
     private const int _numOutputs = 2;
 
     private const float _mutation = 0.1f;
     private const int _population = 25;
     private const float _rayRange = 200f;
     private float[] _rayAngles = [-60f, -30f, 0f, 30f, 60f];
+
+    public const int LapsToTrain = 2;
 
 
     private Random rand = new Random();
@@ -109,14 +111,15 @@ class Evolution
     {
         Car car = new Car(track.StartPosition, track.StartHeading);
         float time = 0.0f;
-        while (!car.Crashed && car.Progress < track.TotalLength && time < 60.0f)
+        while (!car.Crashed && car.Progress < LapsToTrain * track.TotalLength && time < 60.0f)
         {
             float[] inputs = new float[_numInputs];
             inputs[0] = car.Speed / Car.MaxSpeed;
+            inputs[1] = car.Progress / track.TotalLength % 1;
             for (int i = 0; i < _rayAngles.Length; i++)
             {
                 float dist = track.CastRay(car.Position, car.Heading + _rayAngles[i] * MathF.PI / 180f, _rayRange);
-                inputs[i + 1] = dist / _rayRange;
+                inputs[i + 2] = dist / _rayRange;
             }
 
             float[] outputs = controller.Forward(inputs);
