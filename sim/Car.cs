@@ -29,6 +29,7 @@ public class Car
     public void Step(float throttle, float steer, float dt)
     {
         Speed += (throttle * Accel - Drag * Speed) * dt;
+        steer /= 1 + MathF.Abs(Speed) / MaxSpeed;
         Heading += Speed / Length * MathF.Tan(steer) * dt;
         Position += new Vector2(MathF.Cos(Heading), MathF.Sin(Heading)) * Speed * dt;
     }
