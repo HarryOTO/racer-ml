@@ -77,8 +77,9 @@ class Evolution
         for (int i = 1; i < _population; i++)
         {
             int survivor = (int)(MathF.Pow(rand.NextSingle(), 2) * _population);
-            // At max, mutate by 10%
-            weights[i] = GenerateMutatedWeights(individuals[survivor].weights, 0.1f);
+            // At max, mutate by 50%
+            weights[i] = GenerateMutatedWeights(individuals[survivor].weights, float.Clamp(i*0.75f/_population, 0, 0.5f));
+            // weights[i] = GenerateMutatedWeights(individuals[survivor].weights, 0.1f);
         }
     }
 

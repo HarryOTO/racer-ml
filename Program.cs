@@ -15,7 +15,8 @@ Track OvalTrack = Track.Oval(new Vector2(500, 350), 350, 220, halfWidth: 40); //
 Track ReverseOvalTrack = Track.Oval(new Vector2(500, 350), 350, -220, halfWidth: 40); // Reversed oval, left turns instead of right???
 Track EightTrack = Track.Wavy(new Vector2(500, 350), 150, 0.65f, 2, halfWidth: 30); // Figure 8 track (but doesn't cross in the middle, that would break the sensors)
 Track StarTrack = Track.Wavy(new Vector2(500, 350), 200, 0.35f, 5, halfWidth: 20); // Star track  (like patrick star lowkey)
-var track = OvalTrack;
+Track WobbleTrack = Track.Wavy(new Vector2(500, 350), 300, 0.15f, 18, halfWidth: 25); // Wobble track  (like patrick star lowkey)
+var track = WobbleTrack;
 
 Car playerCar = NewCar();
 Car mlCar = NewCar();
@@ -69,6 +70,7 @@ while (!Raylib.WindowShouldClose())
     if (Raylib.IsKeyPressed(KeyboardKey.Two)) ChangeTrack(ReverseOvalTrack);
     if (Raylib.IsKeyPressed(KeyboardKey.Three)) ChangeTrack(EightTrack);
     if (Raylib.IsKeyPressed(KeyboardKey.Four)) ChangeTrack(StarTrack);
+    if (Raylib.IsKeyPressed(KeyboardKey.Five)) ChangeTrack(WobbleTrack);
 
     // DRAW: paint back to front. Later draws cover earlier ones.
     Raylib.BeginDrawing();
