@@ -31,6 +31,11 @@ bool replay = false;
 // Sensor directions in degrees, relative to the way the car faces.
 float[] rayAngles = { -60f, -30f, 0f, 30f, 60f};
 
+float time = 0f;
+
+float displayFitness = 0f;
+float displayTime = 0f;
+
 // ---------- Window and main loop ----------
 Raylib.InitWindow(ScreenW, ScreenH, "RacerAI");
 Raylib.SetTargetFPS(60);
@@ -93,6 +98,9 @@ Car NewCar() => new Car(track.StartPosition, track.StartHeading);
 void Reset()
 {
     playerCar = NewCar();
+    time = 0;
+    if (replay) ToggleReplay(true);
+    if (simulation) ToggleSimulation(true);
 }
 
 void ChangeTrack(Track newTrack) 
@@ -104,8 +112,6 @@ void ChangeTrack(Track newTrack)
         evolutionSim.evaluateGen(true);
     }
     Reset();
-    if (replay) ToggleReplay(true);
-    if (simulation) ToggleSimulation(true);
 }
 
 void ToggleReplay(bool on = false)
@@ -121,7 +127,8 @@ void ToggleReplay(bool on = false)
 
 void Update()
 {
-    
+    time += Dt;
+
     if (!simulation && replay && !mlCar.Crashed)
     {
         float[] inputs = new float[6];
@@ -159,7 +166,7 @@ void Update()
         float frontDist = track.CastRay(playerCar.Position, playerCar.Heading, RayRange);
 
         // double for faster speed, tested and no crashes so far
-        float throttle = float.Clamp(2*frontDist / RayRange, -1, 1);
+        float throttle = float.Clamp(2 * frontDist / RayRange, -1, 1);
 
         float steer = float.Clamp(0.03f * (rightDist - leftDist), -MaxSteer, MaxSteer);
 
@@ -186,6 +193,19 @@ void Update()
     playerCar.LastIndex = index;
 
     if (!track.IsOnTrack(playerCar.Position, playerCar.LastIndex)) playerCar.Crashed = true;
+
+    if (playerCar.Progress >= track.TotalLength)
+    {
+        UpdateLapStats(playerCar);
+        playerCar.Progress = track.AdvanceDistance(0, index);
+    }
+}
+
+void UpdateLapStats(Car car)
+{
+    displayFitness = evolutionSim.Evaluate(playerCar.Progress, time, false);
+    displayTime = time;
+    time = 0;
 }
 
 void ToggleSimulation(bool on = false)
@@ -323,4 +343,6 @@ void DrawHud()
     Raylib.DrawText("Current fitness: " + evolutionSim.getIndividualByFittest(1).fitness, ScreenW - 200, ScreenH - 24, 18, Color.Gray);
     if (!simulation && playerCar.Crashed)
         Raylib.DrawText("Crashed. Press R to restart.", 20, 72, 20, Color.Red);
+    if (displayTime != 0) Raylib.DrawText($"Lap Time: {displayTime} seconds", 400, 20, 20, Color.White);
+    if (displayFitness != 0) Raylib.DrawText($"Lap Fitness: {displayFitness:F0}", 400, 46, 20, Color.White);
 }
