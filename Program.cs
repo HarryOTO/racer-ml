@@ -152,7 +152,7 @@ void Update()
         // double for faster speed, tested and no crashes so far
         float throttle = float.Clamp(2 * frontDist / RayRange, -1, 1);
 
-        float steer = float.Clamp(0.03f * (rightDist - leftDist), -Car.MaxSteer, Car.MaxSteer);
+        float steer = 0.1f * (rightDist - leftDist);
 
         // For future debugging:
         // Console.WriteLine("Left: " + leftDist + " and Right: " + rightDist + " so Steer: " + steer);
@@ -164,10 +164,10 @@ void Update()
         // Hand-driven
         float throttle = 0f;
         float steer = 0f;
-        if (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.Space)) throttle -= 1f;
+        if (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.Space)) throttle -= .5f;
         else if (Raylib.IsKeyDown(KeyboardKey.Up)) throttle += 1f;
-        if (Raylib.IsKeyDown(KeyboardKey.Left)) steer -= Car.MaxSteer;
-        if (Raylib.IsKeyDown(KeyboardKey.Right)) steer += Car.MaxSteer;
+        if (Raylib.IsKeyDown(KeyboardKey.Left)) steer -= 1f;
+        if (Raylib.IsKeyDown(KeyboardKey.Right)) steer += 1f;
 
         playerCar.Step(throttle, steer, Dt);
 
