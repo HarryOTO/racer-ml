@@ -111,7 +111,7 @@ class Evolution
     {
         Car car = new Car(track.StartPosition, track.StartHeading);
         float time = 0.0f;
-        while (!car.Crashed && car.Progress < LapsToTrain * track.TotalLength && time < 60.0f)
+        while (!car.Crashed && car.Progress < LapsToTrain * track.TotalLength && time < 30.0f)
         {
             float[] inputs = new float[_numInputs];
             inputs[0] = car.Speed / Car.MaxSpeed;
@@ -139,10 +139,10 @@ class Evolution
     public float Evaluate(float progress, float time, bool crashed)
     {
         // Evaluation
-        float fitness = progress / 10;
+        float fitness = progress;
         fitness -= time * 10;
         if (crashed) fitness /= 2;
-        if (fitness < 0) fitness = fitness * 2 - 20;
+        if (fitness < 0) fitness = fitness * 2 - 200;
         return fitness;
     }
 

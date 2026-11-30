@@ -7,7 +7,6 @@ using System.Reflection.Metadata;
 const int ScreenW = 1000;
 const int ScreenH = 700;
 const float Dt = 1f / 60f;          // simulation time step (seconds)
-const float MaxSteer = 0.35f;       // radians; find appropriate steer
 const float RayRange = 200f;
 
 // ---------- World ----------
@@ -153,7 +152,7 @@ void Update()
         // double for faster speed, tested and no crashes so far
         float throttle = float.Clamp(2 * frontDist / RayRange, -1, 1);
 
-        float steer = float.Clamp(0.03f * (rightDist - leftDist), -MaxSteer, MaxSteer);
+        float steer = float.Clamp(0.03f * (rightDist - leftDist), -Car.MaxSteer, Car.MaxSteer);
 
         // For future debugging:
         // Console.WriteLine("Left: " + leftDist + " and Right: " + rightDist + " so Steer: " + steer);
@@ -167,8 +166,8 @@ void Update()
         float steer = 0f;
         if (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.Space)) throttle -= 1f;
         else if (Raylib.IsKeyDown(KeyboardKey.Up)) throttle += 1f;
-        if (Raylib.IsKeyDown(KeyboardKey.Left)) steer -= MaxSteer;
-        if (Raylib.IsKeyDown(KeyboardKey.Right)) steer += MaxSteer;
+        if (Raylib.IsKeyDown(KeyboardKey.Left)) steer -= Car.MaxSteer;
+        if (Raylib.IsKeyDown(KeyboardKey.Right)) steer += Car.MaxSteer;
 
         playerCar.Step(throttle, steer, Dt);
 
