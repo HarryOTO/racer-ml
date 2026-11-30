@@ -141,7 +141,7 @@ class Evolution
     {
         // Evaluation
         float fitness = progress;
-        if (crashed) time /= _MaxTime;
+        if (crashed) time = _MaxTime;
         fitness -= time * 10;
         return fitness;
     }
