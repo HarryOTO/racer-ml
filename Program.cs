@@ -21,7 +21,7 @@ var track = OvalTrack;
 
 Car playerCar = NewCar();
 
-NeuralNetwork net = new NeuralNetwork(7, 7, 2);
+NeuralNetwork net = new NeuralNetwork(6, 6, 2);
 Evolution evolutionSim = new Evolution(track, Dt);
 Car[] simCars = new Car[evolutionSim.getPopulation()];
 
@@ -206,18 +206,18 @@ void ToggleSimulation(bool on = false)
 
 void UpdateSimulation(bool onlyFirst = false)
 {
-    float[] inputs = new float[7];
+    float[] inputs = new float[6];
     for (int i = 0; i < simCars.Length; i++)
     {
         if (onlyFirst && i != 0) continue;
         // skip crashed cars
         if (simCars[i].Crashed) continue;
         inputs[0] = simCars[i].Speed / Car.MaxSpeed;
-        inputs[1] = simCars[i].Progress / track.TotalLength % Evolution.LapsToTrain;
+        // inputs[1] = simCars[i].Progress / track.TotalLength % Evolution.LapsToTrain;
         for (int j = 0; j < rayAngles.Length; j++)
         {
             float dist = track.CastRay(simCars[i].Position, simCars[i].Heading + rayAngles[j] * MathF.PI / 180f, RayRange);
-            inputs[j + 2] = dist / RayRange;
+            inputs[inputs.Length-j-1] = dist / RayRange;
         }
 
         net.SetWeights(evolutionSim.getIndividualByFittest(i+1).weights);
