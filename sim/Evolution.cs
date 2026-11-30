@@ -10,7 +10,7 @@ class Evolution
     private const int _numOutputs = 2;
 
     private const float _mutation = 0.1f;
-    private const int _population = 50;
+    private const int _population = 25;
     private const float _rayRange = 200f;
     private float[] _rayAngles = [-60f, -30f, 0f, 30f, 60f];
 
@@ -78,7 +78,7 @@ class Evolution
         {
             int survivor = (int)(MathF.Pow(rand.NextSingle(), 2) * _population);
             // At max, mutate by 50%
-            weights[i] = GenerateMutatedWeights(individuals[survivor].weights, float.Clamp(i*0.75f/_population, 0, 0.5f));
+            weights[i] = GenerateMutatedWeights(individuals[survivor].weights, float.Clamp(i*0.35f/_population, 0, 0.3f));
             // weights[i] = GenerateMutatedWeights(individuals[survivor].weights, 0.1f);
         }
     }
